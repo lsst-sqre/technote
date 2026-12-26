@@ -8,7 +8,7 @@ name: Periodic CI
   schedule:
     - cron: '0 12 * * 1'
 
-# Jobs get a read-only token by default. A job that needs more declares it.
+# Jobs get a read-only token. No job in this workflow needs more.
 permissions:
   contents: read
 
@@ -46,9 +46,6 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
