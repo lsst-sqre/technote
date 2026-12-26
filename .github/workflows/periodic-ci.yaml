@@ -8,6 +8,10 @@ name: Periodic CI
   schedule:
     - cron: '0 12 * * 1'
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,20 +23,22 @@ jobs:
           - '3.12'
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
 
       - name: npm install and build
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Run tests in tox
-        uses: lsst-sqre/run-tox@v1
+        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
         with:
           python-version: ${{ matrix.python }}
           tox-envs: 'lint,typing,py'
@@ -45,10 +51,12 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build docs in tox
-        uses: lsst-sqre/run-tox@v1
+        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
         with:
           python-version: '3.12'
           tox-envs: 'demo,docs,docs-linkcheck'
@@ -61,11 +69,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+        uses: lsst-sqre/build-and-publish-to-pypi@9918fc2efa968fb7682bf4b60b6484929e411be6 # v3.0.5
         with:
           upload: false

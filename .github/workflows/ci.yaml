@@ -17,19 +17,25 @@ name: Python CI
   release:
     types: [published]
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
       - name: Run pre-commit
-        uses: pre-commit/action@v3.0.1
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
   test:
     runs-on: ubuntu-latest
@@ -41,20 +47,22 @@ jobs:
           - '3.12'
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
 
       - name: npm install and build
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Run tox
-        uses: lsst-sqre/run-tox@v1
+        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
         with:
           python-version: ${{ matrix.python }}
           tox-envs: 'py,typing'
@@ -69,25 +77,26 @@ jobs:
       HAS_OOK_TOKEN: ${{ secrets.OOK_TOKEN != '' }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Install Graphviz
         run: sudo apt-get install graphviz
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
 
       - name: npm install and build
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Run tox
-        uses: lsst-sqre/run-tox@v1
+        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
         with:
           python-version: '3.12'
           tox-envs: 'demo,docs'
@@ -95,7 +104,7 @@ jobs:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}
 
       - name: Check links
-        uses: lsst-sqre/run-tox@v1
+        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
         with:
           python-version: '3.12'
           tox-envs: 'docs-linkcheck'
@@ -107,7 +116,7 @@ jobs:
       # that the upload authenticates with, which is why the condition below
       # excludes them.
       - name: Upload to Docverse
-        uses: lsst-sqre/docverse-upload@v2
+        uses: lsst-sqre/docverse-upload@571dda5f75c48a0c3120be55a62c47e51ba9a987 # v2.0.0
         with:
           org: rubin
           project: 'technote'
@@ -123,12 +132,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+        uses: lsst-sqre/build-and-publish-to-pypi@9918fc2efa968fb7682bf4b60b6484929e411be6 # v3.0.5
         with:
           upload: false
 
@@ -148,19 +158,20 @@ jobs:
     if: github.event_name == 'release' && github.event.action == 'published'
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
 
       - name: npm install and build
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+        uses: lsst-sqre/build-and-publish-to-pypi@9918fc2efa968fb7682bf4b60b6484929e411be6 # v3.0.5
