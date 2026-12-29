@@ -1,9 +1,25 @@
+.PHONY: help
+help:
+	@echo "Make command reference"
+	@echo "  make init ........ (initialize for development)"
+	@echo "  make update-deps . (update uv.lock and the pre-commit hooks)"
+	@echo "  make update ...... (update-deps, then init)"
+	@echo "  make clean ....... (clean up build artifacts)"
+	@echo "  make demo ........ (build the demo technotes)"
+
 .PHONY: init
 init:
-	pip install --upgrade pip tox pre-commit scriv
-	pip install --upgrade -e ".[dev]"
-	pre-commit install
+	uv sync --group lint --group tox
+	uv run pre-commit install
 	rm -rf .tox
+
+.PHONY: update-deps
+update-deps:
+	uv lock --upgrade
+	uv run --only-group=lint pre-commit autoupdate
+
+.PHONY: update
+update: update-deps init
 
 .PHONY: clean
 clean:
@@ -15,4 +31,4 @@ clean:
 .PHONY: demo
 demo:
 	npm run build
-	tox run -e demo
+	uv run --only-group=tox tox run -e demo

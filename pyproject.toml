@@ -32,21 +32,51 @@ dependencies = [
 ]
 dynamic = ["version"]
 
-[project.optional-dependencies]
+[dependency-groups]
+# Development dependencies are dependency groups, which uv.lock pins. The tox
+# environments install the groups they need from uv.lock (see tox.ini).
 dev = [
-    # Testing
-    "coverage[toml]",
+    {include-group = "test"},  # include test dependencies
+    {include-group = "typing"},  # include type checking dependencies
+    "scriv",
+]
+test = [
+    "coverage[toml]>=5.0.2",
     "pytest<10.0",
     "pytest-asyncio",
-    "pre-commit",
-    "mypy",
-    "types-docutils",
     "defusedxml", # used by Sphinx, but not a direct dependency
     # Test depedendencies for analyzing HTML output
     "lxml",
     "cssselect",
     "mf2py",
 ]
+typing = [
+    "mypy",
+    "types-docutils",
+    {include-group = "test"},  # include test dependencies for type checking
+]
+docs = [
+    # Install the released package rather than documenteer's git main. Main's
+    # documenteer/conf/guide.py requires rubin-pydata-theme.css, a webpack
+    # build artifact that is gitignored and so is absent from a source
+    # install, which fails the docs build with a Sphinx ConfigError.
+    "documenteer[guide]==2.5.0b4",
+    "autodoc_pydantic",
+]
+lint = [
+    "pre-commit",
+    # The uv release that uv.lock pins here is also the one that the GitHub
+    # Actions workflows install: setup-uv reads its version from uv.lock.
+    "uv",
+]
+tox = [
+    "tox",
+    "tox-uv",
+]
+
+[tool.uv.dependency-groups]
+# documenteer, which builds the documentation, requires Python 3.12 or later.
+docs = {requires-python = ">=3.12"}
 
 [project.urls]
 Homepage = "https://technote.lsst.io"

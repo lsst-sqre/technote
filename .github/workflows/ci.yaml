@@ -22,20 +22,30 @@ permissions:
   contents: read
 
 jobs:
+  # The jobs below run tox from uv.lock: uv installs tox and tox-uv at the
+  # versions that the lock pins, and tox-uv creates each tox environment from
+  # the lock as well (see tox.ini). UV_PYTHON sets the Python version that
+  # tox and its environments run on.
   lint:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.12'
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches these workflows only through an update of uv.lock.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.12'
+          version-file: uv.lock
 
-      - name: Run pre-commit
-        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
+      - name: Run tox
+        run: uv run --locked --only-group=tox tox run -e lint
 
   test:
     runs-on: ubuntu-latest
@@ -45,6 +55,9 @@ jobs:
         python:
           - '3.11'
           - '3.12'
+
+    env:
+      UV_PYTHON: ${{ matrix.python }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,11 +74,13 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ matrix.python }}
-          tox-envs: 'py,typing'
+          version-file: uv.lock
+
+      - name: Run tox
+        run: uv run --locked --only-group=tox tox run -e py,typing
 
   # Builds the documentation and hands the HTML to the docs-upload job as an
   # artifact. This job runs the webpack and Sphinx builds, so it holds only a
@@ -74,6 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_OOK_TOKEN: ${{ secrets.OOK_TOKEN != '' }}
+      UV_PYTHON: '3.12'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,19 +110,18 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.12'
-          tox-envs: 'demo,docs'
+          version-file: uv.lock
+
+      - name: Run tox
+        run: uv run --locked --only-group=tox tox run -e demo,docs
         env:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}
 
       - name: Check links
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
-        with:
-          python-version: '3.12'
-          tox-envs: 'docs-linkcheck'
+        run: uv run --locked --only-group=tox tox run -e docs-linkcheck
         if: env.HAS_OOK_TOKEN == 'true'
         env:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}

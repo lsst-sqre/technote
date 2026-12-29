@@ -1,6 +1,9 @@
-# This is a separate run of the Python test suite that doesn't cache the tox
-# environment and runs from a schedule.  The purpose is to test compatibility
-# with the latest versions of dependencies.
+# This is a separate run of the Python test suite that runs from a schedule.
+# The purpose is to test compatibility with the latest versions of
+# dependencies. The jobs of ci.yaml install the versions that uv.lock pins.
+# The test and docs jobs here first update uv.lock, in the job's checkout
+# only, to the newest release of every dependency, and then run the same tox
+# environments from that updated lock.
 
 name: Periodic CI
 
@@ -22,6 +25,9 @@ jobs:
           - '3.11'
           - '3.12'
 
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,27 +43,45 @@ jobs:
           npm ci
           npm run build
 
-      - name: Run tests in tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches these workflows only through an update of uv.lock.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ matrix.python }}
-          tox-envs: 'lint,typing,py'
-          use-cache: false
+          enable-cache: false
+          version-file: uv.lock
+
+      # This is what makes this workflow differ from ci.yaml: the tox
+      # environments below install the newest releases, not the versions
+      # pinned in the committed uv.lock. The updated lock is not committed.
+      - name: Update uv.lock to the newest dependencies
+        run: uv lock --upgrade
+
+      - name: Run tests in tox
+        run: uv run --locked --only-group=tox tox run -e lint,typing,py
 
   docs:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.12'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Build docs in tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.12'
-          tox-envs: 'demo,docs,docs-linkcheck'
-          use-cache: false
+          enable-cache: false
+          version-file: uv.lock
+
+      - name: Update uv.lock to the newest dependencies
+        run: uv lock --upgrade
+
+      - name: Build docs in tox
+        run: uv run --locked --only-group=tox tox run -e demo,docs,docs-linkcheck
         env:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}
 
