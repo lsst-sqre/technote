@@ -82,6 +82,12 @@ build = [
     "wheel",
     "setuptools_scm[toml]>=6.2",
 ]
+packaging = [
+    # Checks on the built sdist and wheel (the packaging tox environment and
+    # the packaging jobs in GitHub Actions), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
+]
 
 [tool.uv.dependency-groups]
 # documenteer, which builds the documentation, requires Python 3.12 or later.
