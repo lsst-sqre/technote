@@ -209,16 +209,73 @@ The uv release that :file:`uv.lock` pins, through the ``lint`` group, is also th
 To add or change a dependency, edit :file:`pyproject.toml`, run ``uv lock``, and commit both files.
 Without other options, ``uv lock`` changes only the pins that the edit requires.
 
-To update every dependency to its newest release, and the hooks in :file:`.pre-commit-config.yaml` as well, run:
+.. _dev-update-dependencies:
+
+Updating dependencies
+---------------------
+
+To update every package in :file:`uv.lock`, and the hooks in :file:`.pre-commit-config.yaml` as well, run:
 
 .. code-block:: sh
 
    make update-deps
 
 :command:`make update` does the same and then re-installs your development environment.
-Dependabot also opens a monthly pull request that updates :file:`uv.lock`; it picks up a release once it is seven days old.
-That update covers the dependencies named in :file:`pyproject.toml`, which include the build tools, the package check tools and uv.
-A package that is only in :file:`uv.lock` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
+
+:command:`make update-deps` takes the newest release that is at least seven days old.
+This is the same wait as the Dependabot cooldown.
+The packages that Rubin Observatory publishes are exempt from the wait, so the target takes a new release of them right away.
+The ``UV_COOLDOWN_EXEMPT`` variable in the :file:`Makefile` lists them, which at present is documenteer.
+To exempt another package, add its name to that variable, with a space between names.
+
+Because of the wait, a package whose release in :file:`uv.lock` is less than seven days old, and that is not exempt, moves back to an older release when the target runs.
+This can happen to a security fix that Dependabot updated a few days before.
+To take the newer release of one package, run this after the target:
+
+.. code-block:: sh
+
+   uv lock --upgrade-package <name>
+
+Dependabot also opens monthly pull requests:
+
+- The ``uv`` update changes :file:`uv.lock`, and :file:`pyproject.toml` where a new release needs it.
+  It picks up a release once it is seven days old.
+  It covers the dependencies named in :file:`pyproject.toml`, which include the build tools, the package check tools, prek and uv.
+  It does not cover a package that is only in :file:`uv.lock`.
+  Such a package moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
+- The ``pre-commit`` update changes the hooks in :file:`.pre-commit-config.yaml` (see :ref:`dev-update-hooks`).
+- The ``github-actions`` and ``npm`` updates change the actions that the workflows use and the JavaScript packages.
+
+.. _dev-update-hooks:
+
+Updating the hooks
+------------------
+
+Each hook repository in :file:`.pre-commit-config.yaml` is pinned to a commit, and a comment names the tag of that commit:
+
+.. code-block:: yaml
+
+   - repo: https://github.com/pre-commit/pre-commit-hooks
+     rev: 2c9f875913ee60ca25ce70243dc24d5b6415598c # frozen: v4.6.0
+
+A tag can be moved to another commit, and a commit cannot change.
+A pinned hook still installs its tool from PyPI or npm, so the pin covers the hook repository only.
+
+:command:`make update-deps` updates the hooks with ``prek autoupdate --freeze --cooldown-days 7``.
+It moves each hook repository to its newest tag that is at least seven days old, and writes the commit and the comment together.
+Always pass ``--freeze`` to ``prek autoupdate``: without it, prek replaces the commits with tags.
+Read the changes before you commit them, because the newest tag of a hook repository can be a pre-release.
+For the prettier hook it is a 4.0 alpha at present, which the comment in :file:`.pre-commit-config.yaml` says not to use.
+
+The Dependabot ``pre-commit`` update changes the commit and the comment in the same way, once a release is seven days old.
+It also updates the versions in ``additional_dependencies``, such as the Black version that blacken-docs uses, which ``prek autoupdate`` leaves alone.
+Dependabot has no security updates for the hooks, only this monthly update.
+
+The prettier hook formats :file:`.pre-commit-config.yaml`, so one space comes before each ``frozen`` comment.
+prek and Dependabot keep that spacing when they update a pin.
+
+Periodic CI
+-----------
 
 The scheduled "Periodic CI" workflow is the exception to the pins: each week it runs the tests and the documentation build with the newest release of every dependency, to give early notice of an incompatible release.
 
