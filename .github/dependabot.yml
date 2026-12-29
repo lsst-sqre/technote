@@ -11,15 +11,19 @@ updates:
         patterns:
           - '*'
 
-  - package-ecosystem: 'pip'
+  # Updates uv.lock, and the requirements in pyproject.toml where a new
+  # release needs it. A release is picked up once it is seven days old.
+  - package-ecosystem: 'uv'
     directory: '/'
     versioning-strategy: 'increase-if-necessary'
     schedule:
       interval: 'monthly'
       time: '03:00'
       timezone: 'America/New_York'
+    cooldown:
+      default-days: 7
     groups:
-      pip:
+      uv:
         patterns:
           - '*'
 
