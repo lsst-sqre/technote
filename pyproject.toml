@@ -73,6 +73,15 @@ tox = [
     "tox",
     "tox-uv",
 ]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=6.2",
+]
 
 [tool.uv.dependency-groups]
 # documenteer, which builds the documentation, requires Python 3.12 or later.
@@ -86,6 +95,8 @@ Source = "https://github.com/lsst-sqre/technote"
 technote = "technote"
 
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = ["setuptools>=61", "wheel", "setuptools_scm[toml]>=6.2"]
 build-backend = "setuptools.build_meta"
 

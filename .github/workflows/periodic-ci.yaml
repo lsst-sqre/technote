@@ -88,6 +88,8 @@ jobs:
   test-packaging:
     name: Test packaging
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.12'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,7 +97,26 @@ jobs:
           fetch-depth: 0 # full history for setuptools_scm
           persist-credentials: false
 
-      - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@9918fc2efa968fb7682bf4b60b6484929e411be6 # v3.0.5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          upload: false
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: npm install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version-file: uv.lock
+
+      # This is the build of the test-packaging job of ci.yaml, except that
+      # it uses the newest releases of the build tools and not the versions
+      # pinned in uv.lock. It gives early notice when a new setuptools or
+      # setuptools_scm release breaks the build, which anyone who builds from
+      # the sdist would run into as well.
+      - name: Build the package
+        run: uv build --no-sources
