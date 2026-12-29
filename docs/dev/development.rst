@@ -211,6 +211,8 @@ To update every dependency to its newest release, and the pre-commit hooks as we
 
 :command:`make update` does the same and then re-installs your development environment.
 Dependabot also opens a monthly pull request that updates :file:`uv.lock`; it picks up a release once it is seven days old.
+That update covers the dependencies named in :file:`pyproject.toml`, which include the build tools, the package check tools and uv.
+A package that is only in :file:`uv.lock` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
 
 The scheduled "Periodic CI" workflow is the exception to the pins: each week it runs the tests and the documentation build with the newest release of every dependency, to give early notice of an incompatible release.
 
