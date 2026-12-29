@@ -26,7 +26,8 @@ Technote is a Python package, with Node.js involved for bundling web assets.
 Python set up
 -------------
 
-To develop technote, create a virtual environment with your method of choice (like virtualenvwrapper) and then clone or fork, and install:
+Technote's development environment is managed with uv, so install uv first.
+Then clone or fork the repository and initialize the project:
 
 .. code-block:: sh
 
@@ -36,9 +37,11 @@ To develop technote, create a virtual environment with your method of choice (li
 
 This init step does three things:
 
-1. Installs technote in an editable mode with its "dev" extra that includes test and documentation dependencies.
-2. Installs pre-commit and tox.
-3. Installs the pre-commit hooks.
+1. Creates a virtual environment in :file:`.venv` and installs technote into it in editable mode, with the ``dev``, ``lint``, and ``tox`` dependency groups at the versions pinned in :file:`uv.lock` (see :ref:`dev-dependencies`).
+2. Installs the pre-commit hooks.
+3. Removes any existing tox environments.
+
+Run a command in that environment with ``uv run``, for example ``uv run pytest``, or activate the environment with ``source .venv/bin/activate``.
 
 Node.js set up
 --------------
@@ -96,15 +99,32 @@ To test the library, run tox_, which tests the library the same way that the CI 
 
 .. code-block:: sh
 
-   tox
+   uv run --only-group=tox tox run
+
+This command installs tox and its tox-uv plugin at the versions pinned in :file:`uv.lock`, and tox-uv creates each tox environment from :file:`uv.lock` as well.
+A test run therefore uses the same versions of the dependencies on your computer and in GitHub Actions.
+After :command:`make init`, tox is also installed in :file:`.venv`, so ``uv run tox run`` does the same.
 
 To see a listing of test environments, run:
 
 .. code-block:: sh
 
-   tox -av
+   uv run --only-group=tox tox list
+
+To run a single environment, name it with ``-e``:
+
+.. code-block:: sh
+
+   uv run --only-group=tox tox run -e py
 
 To run a specific test or list of tests, you can add test file names (and any other pytest_ options) after ``--`` when executing the ``py`` tox environment.
+
+The tox environments run on the Python version of the environment that runs tox.
+To test with another Python version, set ``UV_PYTHON``, as the GitHub Actions workflow does for its test matrix:
+
+.. code-block:: sh
+
+   UV_PYTHON=3.11 uv run --only-group=tox tox run -e py
 
 Building the demo technote
 ==========================
@@ -115,7 +135,7 @@ To build the demo site, use tox:
 
 .. code-block:: sh
 
-   tox -e demo
+   uv run --only-group=tox tox run -e demo
 
 The output technote site is located at :file:`./demo/_built/html/index.html`.
 
@@ -140,9 +160,91 @@ Documentation is built with Sphinx_, sourced from the :file:`docs` directory:
 
 .. code-block:: sh
 
-   tox -e docs
+   uv run --only-group=tox tox run -e docs
 
 The built documentation is located in the :file:`docs/_build/html` directory.
+The documentation build needs Python 3.12 or later, and includes the demo technote, so run the ``demo`` environment first.
+
+.. _dev-dependencies:
+
+Managing dependencies
+=====================
+
+The packages that technote needs at runtime are the ``dependencies`` in :file:`pyproject.toml`.
+The packages for developing technote are dependency groups in the same file:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Group
+     - Contents
+   * - ``dev``
+     - The local development environment: the ``test`` and ``typing`` groups, and scriv.
+   * - ``test``
+     - pytest, coverage, and the libraries the tests use (the ``py`` and ``coverage-report`` tox environments).
+   * - ``typing``
+     - mypy and type stubs (the ``typing`` tox environment).
+   * - ``docs``
+     - Documenteer and the Sphinx extensions for this documentation (the ``docs`` and ``docs-linkcheck`` tox environments).
+       This group needs Python 3.12 or later.
+   * - ``lint``
+     - pre-commit (the ``lint`` tox environment), and uv itself.
+   * - ``tox``
+     - tox and tox-uv.
+   * - ``build``
+     - The tools that build the package (see :ref:`dev-packaging`).
+   * - ``packaging``
+     - The tools that check the built package (see :ref:`dev-packaging`).
+
+:file:`uv.lock` pins the version, with hashes, of every package in these groups and of technote's own dependencies.
+The tox environments and the GitHub Actions workflows install from :file:`uv.lock`, so a dependency changes version only through a commit that changes that file.
+The uv release that :file:`uv.lock` pins, through the ``lint`` group, is also the release that the GitHub Actions workflows install.
+
+To add or change a dependency, edit :file:`pyproject.toml`, run ``uv lock``, and commit both files.
+Without other options, ``uv lock`` changes only the pins that the edit requires.
+
+To update every dependency to its newest release, and the pre-commit hooks as well, run:
+
+.. code-block:: sh
+
+   make update-deps
+
+:command:`make update` does the same and then re-installs your development environment.
+Dependabot also opens a monthly pull request that updates :file:`uv.lock`; it picks up a release once it is seven days old.
+
+The scheduled "Periodic CI" workflow is the exception to the pins: each week it runs the tests and the documentation build with the newest release of every dependency, to give early notice of an incompatible release.
+
+.. _dev-packaging:
+
+Building and checking the package
+=================================
+
+The ``packaging`` tox environment builds the sdist and wheel and checks them, in the same way as the :guilabel:`Test packaging` job in GitHub Actions, which builds the package that a release uploads to PyPI:
+
+.. code-block:: sh
+
+   npm run build
+   uv run --only-group=tox tox run -e packaging
+
+Run webpack first, so that the package includes the CSS and JavaScript.
+The environment then:
+
+1. Builds the sdist and wheel into the :file:`dist` directory with ``uv build``, which accepts only the build tools pinned in :file:`uv.lock`.
+2. Runs check-wheel-contents on the wheel.
+3. Runs ``twine check --strict`` on the sdist and wheel, which checks that PyPI can accept the metadata and render the README.
+
+The build tools are the ``requires`` list of the ``[build-system]`` table in :file:`pyproject.toml`.
+The ``build`` dependency group repeats that list, so that :file:`uv.lock` pins the build tools, and the packages they depend on, with hashes.
+The build fails if it needs a package that isn't pinned through the ``build`` group, or if the hash of a downloaded package differs from the pinned one.
+**Keep the** ``build`` **group the same as** ``build-system.requires``: when you change one, change the other and run ``uv lock``.
+The pins of the build tools are updated with the rest of :file:`uv.lock`, as described in :ref:`dev-dependencies`.
+The "Periodic CI" workflow builds the package with the newest releases of the build tools instead, to give early notice when one of them breaks the build.
+
+The build sets ``SOURCE_DATE_EPOCH`` to the date of the last commit, so two builds of the same commit with the same build tools produce an identical wheel.
+You can therefore compare the SHA-256 of a wheel you build from a clean checkout with the wheel in the ``dist`` artifact of the workflow run for the same commit.
+The sdist differs from build to build.
+
+If check-wheel-contents reports something that is intended, configure the check in a ``[tool.check-wheel-contents]`` table in :file:`pyproject.toml` with a comment that gives the reason, rather than disabling it.
 
 .. _dev-change-log:
 
@@ -185,7 +287,7 @@ Code
 - The code style follows :pep:`8`, though in practice lean on Black and isort to format the code for you.
 
 - Use :pep:`484` type annotations.
-  The ``tox -e typing`` test environment, which runs mypy_, ensures that the project's types are consistent.
+  The ``typing`` tox environment, which runs mypy_, ensures that the project's types are consistent.
 
 - Write tests for Pytest_.
 
