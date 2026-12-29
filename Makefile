@@ -2,7 +2,7 @@
 help:
 	@echo "Make command reference"
 	@echo "  make init ........ (initialize for development)"
-	@echo "  make update-deps . (update uv.lock and the pre-commit hooks)"
+	@echo "  make update-deps . (update uv.lock and the prek hooks)"
 	@echo "  make update ...... (update-deps, then init)"
 	@echo "  make clean ....... (clean up build artifacts)"
 	@echo "  make demo ........ (build the demo technotes)"
@@ -10,13 +10,13 @@ help:
 .PHONY: init
 init:
 	uv sync --group lint --group tox
-	uv run pre-commit install
+	uv run prek install
 	rm -rf .tox
 
 .PHONY: update-deps
 update-deps:
 	uv lock --upgrade
-	uv run --only-group=lint pre-commit autoupdate
+	uv run --only-group=lint prek autoupdate
 
 .PHONY: update
 update: update-deps init
