@@ -264,8 +264,11 @@ A pinned hook still installs its tool from PyPI or npm, so the pin covers the ho
 :command:`make update-deps` updates the hooks with ``prek autoupdate --freeze --cooldown-days 7``.
 It moves each hook repository to its newest tag that is at least seven days old, and writes the commit and the comment together.
 Always pass ``--freeze`` to ``prek autoupdate``: without it, prek replaces the commits with tags.
-Read the changes before you commit them, because the newest tag of a hook repository can be a pre-release.
-For the prettier hook it is a 4.0 alpha at present, which the comment in :file:`.pre-commit-config.yaml` says not to use.
+
+The target also passes the tag patterns in the ``PREK_EXCLUDE_TAGS`` variable of the :file:`Makefile` as ``--exclude-tag`` options, so that a hook does not move to a pre-release tag.
+Without those options, ``prek autoupdate`` takes a pre-release when it is the newest tag.
+For the prettier hook that is a 4.0 alpha at present, which the comment in :file:`.pre-commit-config.yaml` says not to use.
+If a hook repository names its pre-releases in another way, add a pattern for them to the variable.
 
 The Dependabot ``pre-commit`` update changes the commit and the comment in the same way, once a release is seven days old.
 It also updates the versions in ``additional_dependencies``, such as the Black version that blacken-docs uses, which ``prek autoupdate`` leaves alone.
