@@ -236,10 +236,10 @@ To take the newer release of one package, run this after the target:
 
    uv lock --upgrade-package <name>
 
-Dependabot also opens monthly pull requests:
+Dependabot also opens monthly pull requests.
+Each of them picks up a release once it is seven days old:
 
 - The ``uv`` update changes :file:`uv.lock`, and :file:`pyproject.toml` where a new release needs it.
-  It picks up a release once it is seven days old.
   It covers the dependencies named in :file:`pyproject.toml`, which include the build tools, the package check tools, prek and uv.
   It does not cover a package that is only in :file:`uv.lock`.
   Such a package moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
