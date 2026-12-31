@@ -1,12 +1,19 @@
-# This is a separate run of the Python test suite that doesn't cache the tox
-# environment and runs from a schedule.  The purpose is to test compatibility
-# with the latest versions of dependencies.
+# This is a separate run of the Python test suite that runs from a schedule.
+# The purpose is to test compatibility with the latest versions of
+# dependencies. The jobs of ci.yaml install the versions that uv.lock pins.
+# The test and docs jobs here first update uv.lock, in the job's checkout
+# only, to the newest release of every dependency, and then run the same tox
+# environments from that updated lock.
 
 name: Periodic CI
 
 'on':
   schedule:
     - cron: '0 12 * * 1'
+
+# Jobs get a read-only token. No job in this workflow needs more.
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -18,54 +25,108 @@ jobs:
           - '3.11'
           - '3.12'
 
-    steps:
-      - uses: actions/checkout@v7
+    env:
+      UV_PYTHON: ${{ matrix.python }}
 
-      - uses: actions/setup-node@v7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           cache: 'npm'
           node-version-file: '.nvmrc'
 
       - name: npm install and build
         run: |
-          npm install
+          npm ci
           npm run build
 
-      - name: Run tests in tox
-        uses: lsst-sqre/run-tox@v1
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches these workflows only through an update of uv.lock.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ matrix.python }}
-          tox-envs: 'lint,typing,py'
-          use-cache: false
+          enable-cache: false
+          version-file: uv.lock
+
+      # This is what makes this workflow differ from ci.yaml: the tox
+      # environments below install the newest releases, not the versions
+      # pinned in the committed uv.lock. The updated lock is not committed.
+      - name: Update uv.lock to the newest dependencies
+        run: uv lock --upgrade
+
+      - name: Run tests in tox
+        run: uv run --locked --only-group=tox tox run -e lint,typing,py
 
   docs:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+    env:
+      UV_PYTHON: '3.12'
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version-file: uv.lock
+
+      - name: Update uv.lock to the newest dependencies
+        run: uv lock --upgrade
 
       - name: Build docs in tox
-        uses: lsst-sqre/run-tox@v1
-        with:
-          python-version: '3.12'
-          tox-envs: 'demo,docs,docs-linkcheck'
-          use-cache: false
+        run: uv run --locked --only-group=tox tox run -e demo,docs,docs-linkcheck
         env:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}
 
   test-packaging:
     name: Test packaging
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.12'
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
-      - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          upload: false
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: npm install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version-file: uv.lock
+
+      # This is the build of the test-packaging job of ci.yaml, except that
+      # it uses the newest releases of the build tools and not the versions
+      # pinned in uv.lock. It gives early notice when a new setuptools or
+      # setuptools_scm release breaks the build, which anyone who builds from
+      # the sdist would run into as well.
+      - name: Build the package
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --no-sources
+
+      # The same checks as in the test-packaging job of ci.yaml.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*

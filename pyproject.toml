@@ -18,7 +18,7 @@ classifiers = [
     "Operating System :: POSIX",
     "Typing :: Typed",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "Sphinx",
     "sphinx-basic-ng>=1.0.0b1",
@@ -32,21 +32,67 @@ dependencies = [
 ]
 dynamic = ["version"]
 
-[project.optional-dependencies]
+[dependency-groups]
+# Development dependencies are dependency groups, which uv.lock pins. The tox
+# environments install the groups they need from uv.lock (see tox.ini).
 dev = [
-    # Testing
-    "coverage[toml]",
+    {include-group = "test"},  # include test dependencies
+    {include-group = "typing"},  # include type checking dependencies
+    "scriv",
+]
+test = [
+    "coverage[toml]>=5.0.2",
     "pytest<10.0",
     "pytest-asyncio",
-    "pre-commit",
-    "mypy",
-    "types-docutils",
     "defusedxml", # used by Sphinx, but not a direct dependency
     # Test depedendencies for analyzing HTML output
     "lxml",
     "cssselect",
     "mf2py",
 ]
+typing = [
+    "mypy",
+    "types-docutils",
+    {include-group = "test"},  # include test dependencies for type checking
+]
+docs = [
+    # Install the released package rather than documenteer's git main. Main's
+    # documenteer/conf/guide.py requires rubin-pydata-theme.css, a webpack
+    # build artifact that is gitignored and so is absent from a source
+    # install, which fails the docs build with a Sphinx ConfigError.
+    "documenteer[guide]==2.5.0b4",
+    "autodoc_pydantic",
+]
+lint = [
+    # prek runs the hooks in .pre-commit-config.yaml.
+    "prek",
+    # The uv release that uv.lock pins here is also the one that the GitHub
+    # Actions workflows install: setup-uv reads its version from uv.lock.
+    "uv",
+]
+tox = [
+    "tox",
+    "tox-uv",
+]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=6.2",
+]
+packaging = [
+    # Checks on the built sdist and wheel (the packaging tox environment and
+    # the packaging jobs in GitHub Actions), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
+]
+
+[tool.uv.dependency-groups]
+# documenteer, which builds the documentation, requires Python 3.12 or later.
+docs = {requires-python = ">=3.12"}
 
 [project.urls]
 Homepage = "https://technote.lsst.io"
@@ -56,6 +102,8 @@ Source = "https://github.com/lsst-sqre/technote"
 technote = "technote"
 
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = ["setuptools>=61", "wheel", "setuptools_scm[toml]>=6.2"]
 build-backend = "setuptools.build_meta"
 

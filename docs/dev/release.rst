@@ -6,7 +6,8 @@ This page gives an overview of how technote releases are made.
 This information is only useful for maintainers.
 
 technote's releases are largely automated through GitHub Actions (see the `ci.yaml`_ workflow file for details).
-When a semantic version tag is pushed to GitHub, `technote is released to PyPI`_ with that version.
+When a GitHub release is published for a semantic version tag, `technote is released to PyPI`_ with that version.
+The upload to PyPI waits for a maintainer to approve it (see :ref:`release-approve-pypi`).
 Similarly, documentation is built and pushed for each version (see https://technote.lsst.io/v).
 
 .. _`technote is released to PyPI`: https://pypi.org/project/technote/
@@ -50,7 +51,30 @@ In particular, **don't** prefix the tag with ``v``.
 
 .. _setuptools_scm: https://github.com/pypa/setuptools_scm
 
-The `ci.yaml`_ GitHub Actions workflow uploads the new release to PyPI and documentation to https://technote.lsst.io.
+Version tags are protected: once a version tag is pushed, it can't be moved or deleted.
+Check that the tag is on the right commit before publishing the release.
+If a version tag is pushed by mistake, the remedy is to release the next version.
+
+Before publishing, also check that the `ci.yaml`_ workflow passed for the commit that you are tagging, including its :guilabel:`Test packaging` job.
+That job builds the package with the build tools pinned in :file:`uv.lock` and checks it, and the release runs the same job again (see :ref:`dev-packaging`).
+
+Publishing the GitHub release starts the `ci.yaml`_ GitHub Actions workflow, which uploads the new release to PyPI and documentation to https://technote.lsst.io.
+Releases are immutable: once the release is published, its tag and assets can't be changed.
+The release's title and notes can still be edited.
+
+.. _release-approve-pypi:
+
+3. Approve the PyPI upload
+--------------------------
+
+The :guilabel:`Upload release to PyPI` job of the `ci.yaml`_ workflow runs in the ``pypi`` environment, which requires approval from one of the environment's reviewers.
+The job uploads the package that the :guilabel:`Test packaging` job built in the same workflow run.
+:guilabel:`Test packaging` builds the sdist and wheel and then checks them with check-wheel-contents and ``twine check --strict``.
+If the build or one of the checks fails, the upload job doesn't start and nothing is uploaded to PyPI.
+Because the published release and its tag can't be changed, the remedy is to fix the problem on ``main`` and release the next version.
+
+Open the workflow run for the release, select :guilabel:`Review deployments`, and approve the deployment to ``pypi``.
+The ``pypi`` environment only accepts deployments from version tags.
 
 .. _backport-release:
 

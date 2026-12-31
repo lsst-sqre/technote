@@ -30,7 +30,8 @@ The "technote" package provides the framework for creating technotes:
 
 ## Developing technote
 
-The best way to start contributing to technote is by cloning this repository, creating a virtual environment, and running the `make init` command to set up the Python project:
+The best way to start contributing to technote is by cloning this repository and running the `make init` command to set up the Python project.
+`make init` uses [uv](https://docs.astral.sh/uv/) to create a virtual environment in `.venv` with the development dependencies that are pinned in `uv.lock`:
 
 ```sh
 git clone https://github.com/lsst-sqre/technote.git
@@ -59,22 +60,29 @@ And build the CSS and JS assets:
 npm run build
 ```
 
-You can run tests and build documentation with [tox](https://tox.wiki/en/latest/):
+You can run tests and build documentation with [tox](https://tox.wiki/en/latest/).
+tox itself, and the dependencies of its environments, are installed from `uv.lock`:
 
 ```sh
-tox
+uv run --only-group=tox tox run
 ```
 
 To learn more about the individual environments:
 
 ```sh
-tox -av
+uv run --only-group=tox tox list
 ```
 
 In particular, to build a demo technote in the [demo](./demo) directory:
 
 ```sh
-tox -e demo
+uv run --only-group=tox tox run -e demo
+```
+
+To build the PyPI package and check it as the GitHub Actions workflow does:
+
+```sh
+uv run --only-group=tox tox run -e packaging
 ```
 
 [See the docs for more information.](https://technote.lsst.io/dev/development.html)
